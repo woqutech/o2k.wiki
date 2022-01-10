@@ -1,5 +1,3 @@
-[toc]
-
 # 关于QDecoder
 
 ## QDecoder简介
@@ -44,7 +42,7 @@ QDecoder的架构如下图所示：
 
 ### 测试环境
 
-* oracle database: 11g, 2节点RAC， QData一体机。
+* oracle database: 11g, 2节点RAC， 沃趣QData一体机。
 * RAC节点1: 
     - 10.10.150.9
     - CPU: 2 CPU * 24 core/CPU * 2 threads/core = 96 threads, 2.3GHz
@@ -54,7 +52,7 @@ QDecoder的架构如下图所示：
 * RAC节点2: 
     - 10.10.150.10
     - 其它配置和节点1相同
-* 运行qdecoder的机器:
+* 运行QDecoder的机器:
     - 10.10.98.234
     - CPU: 2 CPU * 18 core/CPU * 2 threads/core = 72 threads, 3.2GHz
     - RAM: 128GB
@@ -102,7 +100,7 @@ QDecoder非常容易上手，只须简单配置，就可以开始工作。主要
 * 需要解析的表名，如：qdecoder.t1,qdecoder.t2
 * 输出目的地：kafka/socket/file
 
-## 在docker容器中运行qdecoder
+## 在docker容器中运行QDecoder
 
 执行如下命令，启动QDecoder，通过交互方式配置并运行QDecoder：
 ```
@@ -319,4 +317,3 @@ parser.decode_mq_length=8192
 # 版本发布历史
 
 ...
-
