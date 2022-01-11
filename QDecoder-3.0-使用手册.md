@@ -157,18 +157,20 @@ export LD_LIBRARY_PATH=/app/qdecoder/lib:/app/qdecoder/lib/oracle:$LD_LIBRARY_PA
     - binlogdumpK: 从kafka读取binlog
     - binlogdumpS: 从socket读取binlog
 
-## QdcAdm设置和获取配置
+## QDAdm设置和获取配置
 
 QDecoder提供了一个命令行配置管理工具qdcadm，可以在运行时查看或更新QDecoder的一些配置。如：
 ```
-./qdcadm 127.0.0.1:9193 qdecoder list
-./qdcadm 127.0.0.1:9193 qdecoder get_conf binlog.output.dest
+/app/qdecoder/bin/qdcadm 127.0.0.1:9193 qdecoder list
+/app/qdecoder/bin/qdcadm 127.0.0.1:9193 qdecoder get_conf binlog.output.dest
 ```
 其中第一个参数： 127.0.0.1:9193为QDecoder AdmServer的地址和端口，第二个参数为AdmServer设置的密码，后面是发送给AdmServer的实际命令和参数。
 
+更多使用方法，请参考QDAdm使用手册。
+
 ## FAQ
 
-...
+### TODO:
 
 # 配置参考手册
 
@@ -308,12 +310,228 @@ parser.decode_mq_length=8192
 
 # QDAdm使用手册
 
+QDecoder提供了一个命令行配置管理工具qdcadm，可以在运行时查看或更新QDecoder的一些配置。如：
+```
+/app/qdecoder/bin/qdcadm 127.0.0.1:9193 qdecoder list
+/app/qdecoder/bin/qdcadm 127.0.0.1:9193 qdecoder get_conf binlog.output.dest
+```
+
+查看帮助信息：
+```
+/app/qdecoder/bin/qdcadm -h
+```
+
+用法和参数：
+```
+/app/qdecoder/bin/qdcadm AdmServer_addr:port AdmServer_pwd command args
+例如:
+/app/qdecoder/bin/qdcadm 127.0.0.1:9193 qdecoder get_conf check_long_transaction
+/app/qdecoder/bin/qdcadm 127.0.0.1:9193 qdecoder set_conf check_long_transaction 0
+```
+
+## 获取QDecoder的配置
+
+运行时可以获取QDecoder当前使用的各项配置参考。命令格式为：
+```
+/app/qdecoder/bin/qdcadm 127.0.0.1:9193 qdecoder get_conf conf_name
+```
+
+## 设置QDecoder的配置
+
+一些配置只有在QDecoder启动时读取，如线程数，队列长度，binlog输出等，这些配置在运行时更改无效。
+
+其它配置则可以在运行时更改，如check_long_transaction相关参数，max_lob_size等。
+
+命令格式为：
+```
+/app/qdecoder/bin/qdcadm 127.0.0.1:9193 qdecoder set_conf conf_name conf_value
+```
+
+以下配置参数可以在运行时更改：
+```
+TODO:
+...
+```
+
 # 高可用
+
+暂不支持自动故障恢复和自动故障转移。
+
+当解析位点存储到全局存储如zookeeper时，可以在任意机器上启动QDecoder，接着前面的位点解析。
 
 # 监控告警
 
+QDecoder集成了prometheus exposer，外部可以从QDecoder exposer实时获取各项指标。
+
+## 配置prometheus exposer
+
+assembler.conf:
+```
+exposer.port=9194
+```
+然后配置prometheus从QDecoder exposer定时抓取指标值，然后在grafana中展示出来。
+
+也可以直接用浏览器查看指标：
+```
+http://127.0.0.1:9194/metrics
+```
+
+## 主要指标
+
+### 1. redolog解析延迟(单位：秒)
+
+```
+# HELP qdecoder_sync_delay sync delay
+# TYPE qdecoder_sync_delay gauge
+qdecoder_sync_delay{node_name="defaultapp",component_name="parser",parser_id="1",unit="second"} 0.000000
+qdecoder_sync_delay{node_name="defaultapp",component_name="parser",parser_id="2",unit="second"} 0.000000
+qdecoder_sync_delay{node_name="defaultapp",component_name="CProcManager",proc_manager_id="1",unit="second"} 1.000000
+qdecoder_sync_delay{node_name="defaultapp",component_name="CProcManager",proc_manager_id="2",unit="second"} 1.000000
+qdecoder_sync_delay{node_name="defaultapp",component_name="CTransManager",unit="second"} 1.000000
+```
+其中：
+* 各parser读取延迟：{component_name=parser, parser_id=1|2|...}
+* assembler接收延迟：{component_name=CProcManager, proc_manager_id=1|2|...}
+* assembler序列化延迟：{component_name=CTransManager}
+
+### 2. 队列状态
+
+通过队列满百分比来反映组件的性能瓶颈。
+
+```
+# HELP qdecoder_queue_full_percent Where is the bottleneck of qdecoder
+# TYPE qdecoder_queue_full_percent gauge
+
+qdecoder_queue_full_percent{node_name="defaultapp",component_name="parser",parser_id="1",queue_name="parse_queue"} 0.000000
+qdecoder_queue_full_percent{node_name="defaultapp",component_name="parser",parser_id="1",queue_name="send_queue"} 0.000000
+
+qdecoder_queue_full_percent{node_name="defaultapp",component_name="parser",parser_id="2",queue_name="parse_queue"} 0.000000
+qdecoder_queue_full_percent{node_name="defaultapp",component_name="parser",parser_id="2",queue_name="send_queue"} 0.000000
+
+qdecoder_queue_full_percent{node_name="defaultapp",component_name="CProcManager",proc_manager_id="1",queue_name="transaction_queue"} 0.000000
+qdecoder_queue_full_percent{node_name="defaultapp",component_name="CProcManager",proc_manager_id="2",queue_name="transaction_queue"} 0.000000
+
+qdecoder_queue_full_percent{node_name="defaultapp",component_name="CTransManager",queue_name="serial_queue"} 0.000000
+```
+
+* 各parser解析队列：{component_name=parser, parser_id=1|2|..., queue_name=parse_queue}
+* 各parser发送队列：{component_name=parser, parser_id=1|2|..., queue_name=send_queue}
+* assembler事务队列：{component_name=CProcManager, proc_manager_id=1|2|...， queue_name=transaction_queue}
+* assembler序列化队列：{component_name=CTransManager, queue_name=serial_queue}
+
+### 3. 解析流量(单位:MB/s)
+
+```
+# HELP qdecoder_workload The workload of each component of qdecoder
+# TYPE qdecoder_workload gauge
+qdecoder_workload{node_name="defaultapp",component_name="parser",event_type="read_log",parser_id="1",unit="byte"} 0.000000
+qdecoder_workload{node_name="defaultapp",component_name="parser",event_type="send_msg",parser_id="1",unit="byte"} 0.000000
+
+qdecoder_workload{node_name="defaultapp",component_name="parser",event_type="read_log",parser_id="2",unit="byte"} 0.000000
+qdecoder_workload{node_name="defaultapp",component_name="parser",event_type="send_msg",parser_id="2",unit="byte"} 0.000000
+
+qdecoder_workload{node_name="defaultapp",component_name="CProcManager",event_type="recv_msg",proc_manager_id="1",unit="byte"} 0.000000
+qdecoder_workload{node_name="defaultapp",component_name="CProcManager",event_type="recv_msg",proc_manager_id="2",unit="byte"} 0.000000
+
+qdecoder_workload{node_name="defaultapp",component_name="CTransManager",event_type="recv_msg",unit="byte"} 0.000000
+qdecoder_workload{node_name="defaultapp",component_name="CTransManager",event_type="write_binlog",unit="byte"} 0.000000
+```
+
+* 各parser读取日志量：{component_name=parser, parser_id=1|2|..., event_type=read_log}
+* 各parser解析日志量：{component_name=CTransManager, event_type=recv_msg}
+* assembler序列化binlog量：{component_name=CTransManager, event_type=write_binlog}
+
+### 4. 解析事务总数
+
+```
+# HELP qdecoder_transactions_number_total How many transactions have been handled ?
+# TYPE qdecoder_transactions_number_total gauge
+qdecoder_transactions_number_total{node_name="defaultapp",component_name="CProcManager",proc_manager_id="2",when_count="commit"} 0.000000
+qdecoder_transactions_number_total{node_name="defaultapp",component_name="CProcManager",proc_manager_id="1",when_count="commit"} 0.000000
+
+qdecoder_transactions_number_total{node_name="defaultapp",component_name="CTransManager",when_count="commit"} 0.000000
+qdecoder_transactions_number_total{node_name="defaultapp",component_name="CTransManager",when_count="binlog"} 0.000000
+```
+
+* 各parser分发的事务数:{component_name=CProcManager, proc_manager_id=1|2|...}
+* assembler序列化的事务数:{component_name=CTransManager}
+
+注意：可以由grafana计算TPS.
+
+### 5. 解析数据行总数
+
+```
+# HELP qdecoder_rows_number_total How many rows has been handled ?
+# TYPE qdecoder_rows_number_total gauge
+qdecoder_rows_number_total{node_name="defaultapp",component_name="CProcManager",proc_manager_id="1"} 0.000000
+qdecoder_rows_number_total{node_name="defaultapp",component_name="CProcManager",proc_manager_id="2"} 0.000000
+
+qdecoder_rows_number_total{node_name="defaultapp",component_name="CTransManager",operation="all"} 0.000000
+qdecoder_rows_number_total{node_name="defaultapp",component_name="CTransManager",operation="delete"} 0.000000
+qdecoder_rows_number_total{node_name="defaultapp",component_name="CTransManager",operation="update"} 0.000000
+qdecoder_rows_number_total{node_name="defaultapp",component_name="CTransManager",operation="insert"} 0.000000
+```
+
+* 总行数：{component_name=CTransManager， operation＝all}
+* insert行数：{component_name=CTransManager， operation＝insert}
+* update行数：{component_name=CTransManager， operation＝update}
+* delete行数：{component_name=CTransManager， operation＝delete}
+
+### 6. 内存开销(单位: MB)
+
+```
+# HELP qdecoder_memory_used_total How much memory used ?
+# TYPE qdecoder_memory_used_total gauge
+qdecoder_memory_used_total{node_name="defaultapp",component_name="parser",parser_id="1",unit="MB"} 0.000000
+qdecoder_memory_used_total{node_name="defaultapp",component_name="parser",parser_id="2",unit="MB"} 0.000000
+qdecoder_memory_used_total{node_name="defaultapp",component_name="assembler",unit="MB"} 0.000000
+```
+
+* 各parser内存用量: {component_name=parser, parser_id=1|2|...}
+* assembler内存用量: {component_name=assembler}
+
+### 7. parser状态
+
+各parser是否在线
+
+```
+# HELP qdecoder_parser_status Is the parser OK ? 1:online, 0:offline
+# TYPE qdecoder_parser_status gauge
+qdecoder_parser_status{node_name="defaultapp",parser_id="2"} 0.000000
+qdecoder_parser_status{node_name="defaultapp",parser_id="1"} 0.000000
+```
+
 # 故障诊断
+
+## 查看log
+
+### assembler的log
+```
+/app/qdecoder/defaultapp/assembler/assembler.log
+```
+
+### 各arser的log
+```
+/app/qdecoder/defaultapp/parser/loghreadN/parser.log
+```
+
+## 查看统计信息
+
+### assembler的统计信息
+```
+/app/qdecoder/defaultapp/assembler/assembler.stat
+```
+
+### parser的统计信息
+```
+/app/qdecoder/defaultapp/parser/logthreadN/parser.stat
+```
 
 # 版本发布历史
 
-...
+### QDecoder 3.0, 2022/01/08
+### QDecoder 2.3, 2021/11/01
+### QDecoder 2.2, 2021/07/29
+### QDecoder 2.1, 2021/04/13
+### QDecoder 2.0, 2020/09/30
+### QDecoder 1.0, 2009/12/12
