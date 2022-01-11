@@ -12,7 +12,7 @@ QDecoder输出的binlog以ProtoBuf打包，和canal输出的binlog格式兼容�
 
 QDecoder由两大组件组成：
 * **parser**: 读取oracle redo 日志，解析出DML和DDL操作，将解析结果交给assembler。
-    - 一个parser解析一个oracle RAC节点的redo日志，RAC的多个节点，需要启动多个parser。
+    - 一个parser解析一个oracle RAC节点的redo日志，RAC的多个节点，需要对应启动多个parser。
     - 若oracle的在线日志和归档日志都存储于ASM，parser可以远程读取日志文件。
     - 若oracle的在线日志或归档日志存储于本地文件系统，则parser必须部署到oracle节点上才能读取日志文件。
 * **assembler**: 组装事务，序列化并输出binlog。
@@ -36,6 +36,7 @@ QDecoder的架构如下图所示：
     - 更新row chain或row migration时，需要反查获取后镜像的所有列。
 * QDecoder默认不解析blob字段，如果需要解析blob字段，请在assembler.conf中设置参数：
     - max_lob_size = 32768 ; 输出不大于32K的lob
+    - 目前只支持oracle 10g,11g。
 * QDecoder启动时从源数据库加载当前的表定义信息。如果解析归档日志，有可能和当前的表定义不一致。
 
 ## 性能测试报告
@@ -84,7 +85,7 @@ QDecoder的架构如下图所示：
 在线      | 1.5     | 8.5    | 120     |
 
 
-## Release Note
+## QDecoder 3.0 Release Note
 
 * 解析日志文件的性能提升到200MB/s。
 * parser无状态运行。
@@ -98,7 +99,7 @@ QDecoder的架构如下图所示：
 QDecoder非常容易上手，只须简单配置，就可以开始工作。主要配置有：
 * 源端oracle数据库配置：数据库名，用户名，密码，ASM帐号和密码
 * 需要解析的表名，如：qdecoder.t1,qdecoder.t2
-* 输出目的地：kafka/socket/file
+* 输出目的地：kafka,socket或file
 
 ## 在docker容器中运行QDecoder
 
@@ -348,10 +349,13 @@ QDecoder提供了一个命令行配置管理工具qdcadm，可以在运行时查
 ```
 
 以下配置参数可以在运行时更改：
-```
-TODO:
-...
-```
+* max_lob_size
+* assembler.updatepk_select_src
+* check_long_transaction
+* long_transaction_timeout
+* check_long_transaction_interval
+* sync_no_pk_table
+* ...
 
 # 高可用
 
@@ -492,7 +496,7 @@ qdecoder_memory_used_total{node_name="defaultapp",component_name="assembler",uni
 
 ### 7. parser状态
 
-各parser是否在线
+各parser是否已连接到assembler, 1表示在线，0表示不在线。
 
 ```
 # HELP qdecoder_parser_status Is the parser OK ? 1:online, 0:offline
@@ -534,4 +538,4 @@ qdecoder_parser_status{node_name="defaultapp",parser_id="1"} 0.000000
 ### QDecoder 2.2, 2021/07/29
 ### QDecoder 2.1, 2021/04/13
 ### QDecoder 2.0, 2020/09/30
-### QDecoder 1.0, 2009/12/12
+### QDecoder 1.0, 2019/12/12
