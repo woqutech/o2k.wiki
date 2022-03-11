@@ -1,6 +1,6 @@
-Welcome to the qdecoder wiki!
+Welcome to the o2k wiki!
 
-[1. 关于QDecoder](https://github.com/woqutech/qdecoder/wiki/1.-%E5%85%B3%E4%BA%8EQDecoder)
+[1. 关于o2k](https://github.com/woqutech/qdecoder/wiki/1.-%E5%85%B3%E4%BA%8EQDecoder)
 
 [2. 快速上手](https://github.com/woqutech/qdecoder/wiki/2.-%E5%BF%AB%E9%80%9F%E4%B8%8A%E6%89%8B)
 
